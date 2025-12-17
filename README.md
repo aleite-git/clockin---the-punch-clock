@@ -1,4 +1,6 @@
 # Clock In
+by aleite & Claude & Codex
+Art: Nano Banana Pro
 
 Clock In is a simple personal punch clock built with Flutter. It helps you
 track work sessions by punching in and out, then shows your daily totals.
