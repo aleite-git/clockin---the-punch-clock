@@ -1,5 +1,6 @@
 # Clock In
 by aleite & Claude & Codex
+
 Art: Nano Banana Pro
 
 Clock In is a simple personal punch clock built with Flutter. It helps you
