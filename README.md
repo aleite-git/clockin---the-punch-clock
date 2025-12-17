@@ -1,16 +1,15 @@
-# Clock In
-by aleite & Claude & Codex
+# ClockIn
 
-Art: Nano Banana Pro
-
-Clock In is a simple personal punch clock built with Flutter. It helps you
+ClockIn is a simple personal punch clock built with Flutter. It helps you
 track work sessions by punching in and out, then shows your daily totals.
+
+Main goal is to track my time on personal projects but thought it may be useful to others.
 
 ## What it does
 
-- Tracks time from the moment you punch in.
+- Tracks time from the moment you punch in (click the punch clock).
 - Saves each session as a time entry when you punch out.
-- Shows today's entries, today's total, and recent daily totals.
+- Shows today's entries, today's total, and daily totals for past 5 days.
 - Plays a short sound when you punch in or out (can be muted).
 - Remembers your state if you close the app and reopen it later.
 
@@ -65,3 +64,7 @@ flutter build macos
 ```
 
 The built app will appear in `build/macos/Build/Products/Release/`.
+
+by aleite & Claude & Codex
+
+Art: Nano Banana Pro
