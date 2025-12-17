@@ -1,0 +1,72 @@
+import 'package:flutter/material.dart';
+
+import 'controllers/punch_clock_controller.dart';
+import 'repositories/punch_clock_repository.dart';
+import 'services/sound_service.dart';
+import 'services/status_bar_updater.dart';
+import 'ui/punch_clock_screen.dart';
+
+/// Entry point for the Punch Clock app.
+///
+/// DEPENDENCY INJECTION:
+/// We create all dependencies here and inject them down the widget tree.
+/// This makes testing easier and allows swapping implementations.
+///
+/// V2 STATUS BAR INTEGRATION:
+/// To add menu bar support in v2, replace NoOpStatusBarUpdater with
+/// MacOSStatusBarUpdater (see services/status_bar_updater.dart for details).
+void main() async {
+  // Ensure Flutter binding is initialized before using platform channels.
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Create repository for persistence.
+  final repository = PunchClockRepository();
+
+  // Create status bar updater.
+  // V2: Replace NoOpStatusBarUpdater with MacOSStatusBarUpdater here.
+  final statusBarUpdater = NoOpStatusBarUpdater();
+
+  // Create sound service and preload sound.
+  final soundService = SoundService();
+  await soundService.init();
+
+  // Create controller with dependencies injected.
+  final controller = PunchClockController(
+    repository: repository,
+    statusBarUpdater: statusBarUpdater,
+    soundService: soundService,
+  );
+
+  // Initialize controller (loads persisted state).
+  await controller.initialize();
+
+  runApp(ClockInApp(controller: controller));
+}
+
+/// Root widget for the Punch Clock application.
+class ClockInApp extends StatelessWidget {
+  final PunchClockController controller;
+
+  const ClockInApp({
+    super.key,
+    required this.controller,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Clock In',
+      debugShowCheckedModeBanner: false,
+      theme: ThemeData(
+        // Use Cupertino-style theme for macOS native feel.
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFF007AFF), // macOS blue
+          brightness: Brightness.light,
+        ),
+        fontFamily: '.SF Pro Text', // macOS system font
+        useMaterial3: true,
+      ),
+      home: PunchClockScreen(controller: controller),
+    );
+  }
+}
