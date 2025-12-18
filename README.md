@@ -3,7 +3,11 @@
 ClockIn is a simple personal punch clock built with Flutter. It helps you
 track work sessions by punching in and out, then shows your daily totals.
 
-Main goal is to track my time on personal projects but thought it may be useful to others.
+Main goal is to track own time on projects. May be useful to others.
+
+## Privacy 
+
+No external calls. All data stays on your local machine.
 
 ## What it does
 
