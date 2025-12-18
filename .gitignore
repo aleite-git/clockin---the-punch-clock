@@ -1,45 +1,114 @@
-# Miscellaneous
-*.class
-*.log
-*.pyc
-*.swp
+# =============================================================================
+# ClockIn (.gitignore)
+# Thorough ignore list for Flutter/Dart + macOS tooling + common IDE/OS files.
+#
+# Goal: keep secrets, build outputs, caches, and machine-specific files OUT of git.
+# =============================================================================
+
+# -----------------------------------------------------------------------------
+# Secrets / credentials (never commit)
+# -----------------------------------------------------------------------------
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.mobileprovision
+id_rsa
+id_rsa.pub
+id_ed25519
+id_ed25519.pub
+
+# Firebase (only if you ever add mobile platforms)
+google-services.json
+GoogleService-Info.plist
+
+# -----------------------------------------------------------------------------
+# OS / editor noise
+# -----------------------------------------------------------------------------
 .DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+*.log
+*.swp
+*.swo
+*.tmp
+
+# -----------------------------------------------------------------------------
+# IDEs
+# -----------------------------------------------------------------------------
+# IntelliJ / Android Studio
+.idea/
+*.iml
+*.ipr
+*.iws
+
+# VS Code (keep it ignored unless you intentionally want to share settings)
+.vscode/
+
+# -----------------------------------------------------------------------------
+# Flutter / Dart / Pub
+# -----------------------------------------------------------------------------
+.dart_tool/
+.packages
+.pub/
+.pub-cache/
+.flutter-plugins
+.flutter-plugins-dependencies
+
+# NOTE: `.metadata` is intentionally NOT ignored.
+# Flutter recommends committing it (it records the Flutter channel/revision).
+
+# Build outputs
+build/
+coverage/
+
+# Generated docs
+doc/api/
+
+# Flutter platform build folders (only relevant if you add those platforms)
+ios/Flutter/.last_build_id
+android/.gradle/
+
+# -----------------------------------------------------------------------------
+# macOS / Xcode / CocoaPods (Flutter macOS)
+# -----------------------------------------------------------------------------
+# Xcode user-specific + build outputs
+*.xcuserstate
+*.xccheckout
+*.xcscmblueprint
+**/xcuserdata/
+**/DerivedData/
+
+# CocoaPods
+Pods/
+
+# Flutter macOS ephemeral files
+macos/Flutter/ephemeral/
+
+# -----------------------------------------------------------------------------
+# Swift Package Manager (sometimes appears in macOS projects)
+# -----------------------------------------------------------------------------
+.swiftpm/
+Package.resolved
+
+# -----------------------------------------------------------------------------
+# Misc
+# -----------------------------------------------------------------------------
+*.class
+*.pyc
 .atom/
 .build/
 .buildlog/
 .history
 .svn/
-.swiftpm/
 migrate_working_dir/
-
-# IntelliJ related
-*.iml
-*.ipr
-*.iws
-.idea/
-
-# The .vscode folder contains launch configuration and tasks you configure in
-# VS Code which you may wish to be included in version control, so this line
-# is commented out by default.
-#.vscode/
-
-# Flutter/Dart/Pub related
-**/doc/api/
-**/ios/Flutter/.last_build_id
-.dart_tool/
-.flutter-plugins-dependencies
-.pub-cache/
-.pub/
-/build/
-/coverage/
-
-# Symbolication related
-app.*.symbols
-
-# Obfuscation related
-app.*.map.json
-
-# Android Studio will place build artifacts here
-/android/app/debug
-/android/app/profile
-/android/app/release

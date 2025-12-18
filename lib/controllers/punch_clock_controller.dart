@@ -261,20 +261,45 @@ class PunchClockController extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Handles midnight rollover: resets today's elapsed and reloads daily totals.
-  void _handleMidnightRollover(DateTime now) {
-    // Reload daily totals asynchronously.
-    _loadRecentDailyTotals().then((recentTotals) {
-      _state = _state.copyWith(
-        elapsed: _state.startTime != null
-            ? now.difference(_state.startTime!)
-            : Duration.zero,
-        todayEntries: const [],
-        entriesDate: now,
-        recentDailyTotals: recentTotals,
-      );
-      notifyListeners();
-    });
+  /// Handles midnight rollover: splits the session at midnight,
+  /// saves the previous day's portion, and restarts timing for the new day.
+  void _handleMidnightRollover(DateTime now) async {
+    final previousStartTime = _state.startTime;
+    if (previousStartTime == null) return;
+
+    // Calculate midnight (start of today).
+    final midnight = DateTime(now.year, now.month, now.day);
+
+    // Calculate end of previous day (23:59:59.999).
+    final endOfYesterday = midnight.subtract(const Duration(milliseconds: 1));
+
+    // Create entry for yesterday's portion of the session.
+    final yesterdayEntry = TimeEntry(
+      startTime: previousStartTime,
+      endTime: endOfYesterday,
+    );
+
+    // Load yesterday's entries and add the new one.
+    final yesterdayEntries = await _repository.loadEntriesForDate(endOfYesterday);
+    yesterdayEntries.add(yesterdayEntry);
+    await _repository.saveEntriesForDate(endOfYesterday, yesterdayEntries);
+
+    // Reload daily totals (which now includes yesterday).
+    final recentTotals = await _loadRecentDailyTotals();
+
+    // Update state: reset startTime to midnight, elapsed to time since midnight.
+    _state = _state.copyWith(
+      startTime: midnight,
+      elapsed: now.difference(midnight),
+      todayEntries: const [],
+      entriesDate: now,
+      recentDailyTotals: recentTotals,
+    );
+
+    // Persist the new start time.
+    await _persist();
+
+    notifyListeners();
   }
 
   /// Persists current state to disk.
