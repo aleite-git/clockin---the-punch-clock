@@ -194,9 +194,7 @@ class PunchClockRepository {
       final date = DateTime(today.year, today.month, today.day - i);
       final entries = await loadEntriesForDate(date);
       final total = _computeTotal(entries);
-      if (total > Duration.zero) {
-        results.add((date, total));
-      }
+      results.add((date, total));
     }
 
     return results;

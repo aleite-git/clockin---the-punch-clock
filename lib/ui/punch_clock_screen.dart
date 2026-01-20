@@ -175,7 +175,7 @@ class _EntriesPanel extends StatelessWidget {
               ),
               child: const Center(
                 child: Text(
-                  'RECENT',
+                  'RECENT (7D)',
                   style: TextStyle(
                     fontSize: 9,
                     fontWeight: FontWeight.w600,

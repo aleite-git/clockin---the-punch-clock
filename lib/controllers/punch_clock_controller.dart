@@ -76,11 +76,21 @@ class PunchClockController extends ChangeNotifier {
     await _repository.init();
     _state = await _repository.load();
 
+    final now = DateTime.now();
+
+    // If we are still punched in and crossed midnight while the app was closed,
+    // split the session so today's timer starts from 00:00.
+    if (_state.punchedIn &&
+        _state.startTime != null &&
+        !_isSameDay(_state.startTime!, now)) {
+      await _handleMidnightRollover(now);
+    }
+
     // Load today's entries.
-    final today = DateTime.now();
+    final today = now;
     final todayEntries = await _repository.loadEntriesForDate(today);
 
-    // Load last 5 days totals.
+    // Load last 7 days totals.
     final recentTotals = await _loadRecentDailyTotals();
 
     _state = _state.copyWith(
@@ -103,7 +113,7 @@ class PunchClockController extends ChangeNotifier {
 
   /// Loads recent daily totals from repository.
   Future<List<DailyTotal>> _loadRecentDailyTotals() async {
-    final rawTotals = await _repository.loadRecentDailyTotals(5);
+    final rawTotals = await _repository.loadRecentDailyTotals(7);
     return rawTotals
         .map((t) => DailyTotal(date: t.$1, total: t.$2))
         .toList();
@@ -239,16 +249,16 @@ class PunchClockController extends ChangeNotifier {
   /// CRITICAL: We compute elapsed as DateTime.now() - startTime.
   /// This avoids drift and ensures accuracy even after app restarts.
   /// Also checks for midnight to clear the entries list for a new day.
-  void _onTimerTick() {
+  Future<void> _onTimerTick() async {
     if (!_state.punchedIn || _state.startTime == null) {
       return;
     }
 
     final now = DateTime.now();
 
-    // Check for midnight - clear entries if a new day has started.
-    if (_state.entriesDate != null && !_isSameDay(_state.entriesDate!, now)) {
-      _handleMidnightRollover(now);
+    // Check for midnight based on startTime, not entriesDate.
+    if (!_isSameDay(_state.startTime!, now)) {
+      await _handleMidnightRollover(now);
     } else {
       // Recompute elapsed from the original startTime.
       // This ensures accuracy even if ticks are delayed.
@@ -263,34 +273,35 @@ class PunchClockController extends ChangeNotifier {
 
   /// Handles midnight rollover: splits the session at midnight,
   /// saves the previous day's portion, and restarts timing for the new day.
-  void _handleMidnightRollover(DateTime now) async {
+  Future<void> _handleMidnightRollover(DateTime now) async {
     final previousStartTime = _state.startTime;
     if (previousStartTime == null) return;
 
-    // Calculate midnight (start of today).
-    final midnight = DateTime(now.year, now.month, now.day);
+    // Split the running session into per-day entries up to today.
+    var segmentStart = previousStartTime;
+    final todayStart = DateTime(now.year, now.month, now.day);
 
-    // Calculate end of previous day (23:59:59.999).
-    final endOfYesterday = midnight.subtract(const Duration(milliseconds: 1));
+    while (segmentStart.isBefore(todayStart)) {
+      final dayStart =
+          DateTime(segmentStart.year, segmentStart.month, segmentStart.day);
+      final nextDayStart = dayStart.add(const Duration(days: 1));
+      final endOfDay = nextDayStart.subtract(const Duration(milliseconds: 1));
 
-    // Create entry for yesterday's portion of the session.
-    final yesterdayEntry = TimeEntry(
-      startTime: previousStartTime,
-      endTime: endOfYesterday,
-    );
+      final entry = TimeEntry(startTime: segmentStart, endTime: endOfDay);
+      final dayEntries = await _repository.loadEntriesForDate(dayStart);
+      dayEntries.add(entry);
+      await _repository.saveEntriesForDate(dayStart, dayEntries);
 
-    // Load yesterday's entries and add the new one.
-    final yesterdayEntries = await _repository.loadEntriesForDate(endOfYesterday);
-    yesterdayEntries.add(yesterdayEntry);
-    await _repository.saveEntriesForDate(endOfYesterday, yesterdayEntries);
+      segmentStart = nextDayStart;
+    }
 
     // Reload daily totals (which now includes yesterday).
     final recentTotals = await _loadRecentDailyTotals();
 
     // Update state: reset startTime to midnight, elapsed to time since midnight.
     _state = _state.copyWith(
-      startTime: midnight,
-      elapsed: now.difference(midnight),
+      startTime: todayStart,
+      elapsed: now.difference(todayStart),
       todayEntries: const [],
       entriesDate: now,
       recentDailyTotals: recentTotals,

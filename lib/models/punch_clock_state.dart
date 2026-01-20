@@ -15,7 +15,7 @@ class DailyTotal {
 /// 2. Compute accurate elapsed time from startTime
 /// 3. Persist and restore state across app restarts
 /// 4. Track completed sessions for the current day
-/// 5. Show history of last 5 days totals
+/// 5. Show history of last 7 days totals
 class PunchClockState {
   /// Whether the user is currently punched in (working).
   final bool punchedIn;
@@ -36,7 +36,7 @@ class PunchClockState {
   /// The date these entries belong to (yyyy-MM-dd format comparison).
   final DateTime? entriesDate;
 
-  /// Daily totals for the last 5 days (excluding today).
+  /// Daily totals for the last 7 days (excluding today).
   final List<DailyTotal> recentDailyTotals;
 
   const PunchClockState({
