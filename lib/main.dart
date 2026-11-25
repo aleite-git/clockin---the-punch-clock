@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 
+import 'controllers/activity_reminder.dart';
 import 'controllers/calendar_controller.dart';
 import 'controllers/pomodoro_controller.dart';
 import 'controllers/punch_clock_controller.dart';
 import 'repositories/manual_entry_repository.dart';
 import 'repositories/pomodoro_settings_repository.dart';
 import 'repositories/punch_clock_repository.dart';
+import 'services/dock_service.dart';
 import 'services/sound_service.dart';
 import 'services/status_bar_updater.dart';
 import 'ui/punch_clock_screen.dart';
@@ -44,10 +46,17 @@ void main() async {
   // Initialize controller (loads persisted state).
   await controller.initialize();
 
-  // Create pomodoro timer; plays the same sound (respecting mute) when done.
+  // Dock icon bounce for getting attention.
+  final dockService = DockService();
+
+  // Create pomodoro timer; when done, plays the same sound (respecting mute)
+  // and bounces the Dock icon.
   final pomodoroController = PomodoroController(
     settings: PomodoroSettingsRepository(),
-    onComplete: soundService.playDing,
+    onComplete: () {
+      soundService.playDing();
+      dockService.requestAttention();
+    },
   );
   await pomodoroController.initialize();
 
@@ -58,6 +67,12 @@ void main() async {
     punchController: controller,
   );
   await calendarController.initialize();
+
+  // Bounce the Dock icon after 45 minutes punched in or out (9:00-19:00).
+  ActivityReminder(
+    punchController: controller,
+    dockService: dockService,
+  ).start();
 
   runApp(ClockInApp(
     controller: controller,
