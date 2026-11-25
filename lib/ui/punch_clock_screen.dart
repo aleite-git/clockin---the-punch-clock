@@ -1,21 +1,25 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../controllers/calendar_controller.dart';
 import '../controllers/pomodoro_controller.dart';
 import '../controllers/punch_clock_controller.dart';
 import '../models/punch_clock_state.dart' show DailyTotal;
 import '../models/time_entry.dart';
+import 'calendar_screen.dart';
 import 'pomodoro_timer.dart';
 
 /// Main screen for the punch clock app.
 class PunchClockScreen extends StatelessWidget {
   final PunchClockController controller;
   final PomodoroController pomodoroController;
+  final CalendarController calendarController;
 
   const PunchClockScreen({
     super.key,
     required this.controller,
     required this.pomodoroController,
+    required this.calendarController,
   });
 
   @override
@@ -67,6 +71,16 @@ class PunchClockScreen extends StatelessWidget {
                             onToggle: controller.toggle,
                             onReset: controller.reset,
                             onToggleMute: controller.toggleMute,
+                          ),
+                        ),
+
+                        // Top-left: streak and calendar link
+                        Positioned(
+                          top: 12,
+                          left: 12,
+                          child: StreakLink(
+                            calendarController: calendarController,
+                            punchController: controller,
                           ),
                         ),
 

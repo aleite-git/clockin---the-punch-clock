@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 
+import 'controllers/calendar_controller.dart';
 import 'controllers/pomodoro_controller.dart';
 import 'controllers/punch_clock_controller.dart';
+import 'repositories/manual_entry_repository.dart';
 import 'repositories/pomodoro_settings_repository.dart';
 import 'repositories/punch_clock_repository.dart';
 import 'services/sound_service.dart';
@@ -49,9 +51,18 @@ void main() async {
   );
   await pomodoroController.initialize();
 
+  // Create calendar (daily totals, streak, manual activity entries).
+  final calendarController = CalendarController(
+    punchRepository: repository,
+    manualRepository: ManualEntryRepository(),
+    punchController: controller,
+  );
+  await calendarController.initialize();
+
   runApp(ClockInApp(
     controller: controller,
     pomodoroController: pomodoroController,
+    calendarController: calendarController,
   ));
 }
 
@@ -59,11 +70,13 @@ void main() async {
 class ClockInApp extends StatelessWidget {
   final PunchClockController controller;
   final PomodoroController pomodoroController;
+  final CalendarController calendarController;
 
   const ClockInApp({
     super.key,
     required this.controller,
     required this.pomodoroController,
+    required this.calendarController,
   });
 
   @override
@@ -83,6 +96,7 @@ class ClockInApp extends StatelessWidget {
       home: PunchClockScreen(
         controller: controller,
         pomodoroController: pomodoroController,
+        calendarController: calendarController,
       ),
     );
   }
