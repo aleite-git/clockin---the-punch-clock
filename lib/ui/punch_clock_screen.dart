@@ -1,17 +1,21 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
+import '../controllers/pomodoro_controller.dart';
 import '../controllers/punch_clock_controller.dart';
 import '../models/punch_clock_state.dart' show DailyTotal;
 import '../models/time_entry.dart';
+import 'pomodoro_timer.dart';
 
 /// Main screen for the punch clock app.
 class PunchClockScreen extends StatelessWidget {
   final PunchClockController controller;
+  final PomodoroController pomodoroController;
 
   const PunchClockScreen({
     super.key,
     required this.controller,
+    required this.pomodoroController,
   });
 
   @override
@@ -53,13 +57,26 @@ class PunchClockScreen extends StatelessWidget {
 
                   // Right panel: Timer and controls
                   Expanded(
-                    child: _ControlsPanel(
-                      elapsed: elapsed,
-                      punchedIn: punchedIn,
-                      isMuted: controller.isMuted,
-                      onToggle: controller.toggle,
-                      onReset: controller.reset,
-                      onToggleMute: controller.toggleMute,
+                    child: Stack(
+                      children: [
+                        Positioned.fill(
+                          child: _ControlsPanel(
+                            elapsed: elapsed,
+                            punchedIn: punchedIn,
+                            isMuted: controller.isMuted,
+                            onToggle: controller.toggle,
+                            onReset: controller.reset,
+                            onToggleMute: controller.toggleMute,
+                          ),
+                        ),
+
+                        // Top-right: pomodoro timer
+                        Positioned(
+                          top: 10,
+                          right: 12,
+                          child: PomodoroTimer(controller: pomodoroController),
+                        ),
+                      ],
                     ),
                   ),
                 ],

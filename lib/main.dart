@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'controllers/pomodoro_controller.dart';
 import 'controllers/punch_clock_controller.dart';
+import 'repositories/pomodoro_settings_repository.dart';
 import 'repositories/punch_clock_repository.dart';
 import 'services/sound_service.dart';
 import 'services/status_bar_updater.dart';
@@ -40,16 +42,28 @@ void main() async {
   // Initialize controller (loads persisted state).
   await controller.initialize();
 
-  runApp(ClockInApp(controller: controller));
+  // Create pomodoro timer; plays the same sound (respecting mute) when done.
+  final pomodoroController = PomodoroController(
+    settings: PomodoroSettingsRepository(),
+    onComplete: soundService.playDing,
+  );
+  await pomodoroController.initialize();
+
+  runApp(ClockInApp(
+    controller: controller,
+    pomodoroController: pomodoroController,
+  ));
 }
 
 /// Root widget for the Punch Clock application.
 class ClockInApp extends StatelessWidget {
   final PunchClockController controller;
+  final PomodoroController pomodoroController;
 
   const ClockInApp({
     super.key,
     required this.controller,
+    required this.pomodoroController,
   });
 
   @override
@@ -66,7 +80,10 @@ class ClockInApp extends StatelessWidget {
         fontFamily: '.SF Pro Text', // macOS system font
         useMaterial3: true,
       ),
-      home: PunchClockScreen(controller: controller),
+      home: PunchClockScreen(
+        controller: controller,
+        pomodoroController: pomodoroController,
+      ),
     );
   }
 }
