@@ -16,12 +16,14 @@ import '../models/time_entry.dart';
 /// - [_keyPunchedIn]: bool - Whether currently punched in
 /// - [_keyStartTimestampEpochMs]: int? - Epoch milliseconds when punched in
 /// - [_keyLastElapsedMs]: int - Last known elapsed time in milliseconds
+/// - [_keyCurrentNote]: String? - Description typed for the running session
 /// - [_keyEntriesPrefix + date]: String (JSON) - Time entries for a specific date
 class PunchClockRepository {
   static const String _keyPunchedIn = 'punchedIn';
   static const String _keyStartTimestampEpochMs = 'startTimestampEpochMs';
   static const String _keyLastElapsedMs = 'lastElapsedMs';
   static const String _keyEntriesPrefix = 'entries_';
+  static const String _keyCurrentNote = 'currentNote';
 
   SharedPreferences? _prefs;
 
@@ -47,6 +49,7 @@ class PunchClockRepository {
     final punchedIn = prefs.getBool(_keyPunchedIn) ?? false;
     final startTimestampEpochMs = prefs.getInt(_keyStartTimestampEpochMs);
     final lastElapsedMs = prefs.getInt(_keyLastElapsedMs) ?? 0;
+    final currentNote = prefs.getString(_keyCurrentNote) ?? '';
 
     // Reconstruct startTime from epoch milliseconds if it was saved.
     DateTime? startTime;
@@ -69,6 +72,7 @@ class PunchClockRepository {
       punchedIn: punchedIn,
       startTime: startTime,
       elapsed: elapsed,
+      currentNote: currentNote,
     );
   }
 
@@ -97,6 +101,12 @@ class PunchClockRepository {
     }
 
     await prefs.setInt(_keyLastElapsedMs, state.elapsed.inMilliseconds);
+
+    if (state.currentNote.isNotEmpty) {
+      await prefs.setString(_keyCurrentNote, state.currentNote);
+    } else {
+      await prefs.remove(_keyCurrentNote);
+    }
   }
 
   /// Clears all saved punch clock data (current session only).
@@ -110,6 +120,7 @@ class PunchClockRepository {
     await prefs.remove(_keyPunchedIn);
     await prefs.remove(_keyStartTimestampEpochMs);
     await prefs.remove(_keyLastElapsedMs);
+    await prefs.remove(_keyCurrentNote);
   }
 
   /// Returns the storage key for a specific date's entries.
@@ -134,9 +145,16 @@ class PunchClockRepository {
     }
 
     final List<dynamic> jsonList = jsonDecode(jsonStr) as List<dynamic>;
-    return jsonList
+    final entries = jsonList
         .map((e) => TimeEntry.fromJson(e as Map<String, dynamic>))
         .toList();
+
+    final sanitized = _sanitizeEntries(entries);
+    if (sanitized.$2) {
+      await saveEntriesForDate(date, sanitized.$1);
+    }
+
+    return sanitized.$1;
   }
 
   /// Saves time entries for a specific date.
@@ -174,7 +192,10 @@ class PunchClockRepository {
   Duration _computeTotal(List<TimeEntry> entries) {
     var total = Duration.zero;
     for (final entry in entries) {
-      total += entry.duration;
+      final duration = entry.duration;
+      if (!duration.isNegative) {
+        total += duration;
+      }
     }
     return total;
   }
@@ -198,5 +219,52 @@ class PunchClockRepository {
     }
 
     return results;
+  }
+
+  /// Fixes any invalid entries stored on disk where end < start.
+  Future<void> cleanInvalidEntries() async {
+    final prefs = _prefs;
+    if (prefs == null) {
+      throw StateError('Repository not initialized. Call init() first.');
+    }
+
+    final keys = prefs.getKeys();
+    for (final key in keys) {
+      if (!key.startsWith(_keyEntriesPrefix)) {
+        continue;
+      }
+
+      final jsonStr = prefs.getString(key);
+      if (jsonStr == null) {
+        continue;
+      }
+
+      final List<dynamic> jsonList = jsonDecode(jsonStr) as List<dynamic>;
+      final entries = jsonList
+          .map((e) => TimeEntry.fromJson(e as Map<String, dynamic>))
+          .toList();
+
+      final sanitized = _sanitizeEntries(entries);
+      if (sanitized.$2) {
+        final jsonList = sanitized.$1.map((e) => e.toJson()).toList();
+        await prefs.setString(key, jsonEncode(jsonList));
+      }
+    }
+  }
+
+  (List<TimeEntry>, bool) _sanitizeEntries(List<TimeEntry> entries) {
+    var changed = false;
+    final sanitized = <TimeEntry>[];
+
+    for (final entry in entries) {
+      if (entry.endTime.isBefore(entry.startTime)) {
+        sanitized.add(entry.copyWith(endTime: entry.startTime));
+        changed = true;
+      } else {
+        sanitized.add(entry);
+      }
+    }
+
+    return (sanitized, changed);
   }
 }

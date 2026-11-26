@@ -54,6 +54,7 @@ class PunchClockScreen extends StatelessWidget {
                       entries: entries,
                       totalToday: totalToday,
                       recentDailyTotals: recentDailyTotals,
+                      onEditNote: (index) => _editEntryNote(context, index),
                     ),
                   ),
 
@@ -71,6 +72,8 @@ class PunchClockScreen extends StatelessWidget {
                             onToggle: controller.toggle,
                             onReset: controller.reset,
                             onToggleMute: controller.toggleMute,
+                            currentNote: state.currentNote,
+                            onNoteChanged: controller.setCurrentNote,
                           ),
                         ),
 
@@ -101,6 +104,20 @@ class PunchClockScreen extends StatelessWidget {
       },
     );
   }
+
+  Future<void> _editEntryNote(BuildContext context, int index) async {
+    final entries = controller.state.todayEntries;
+    if (index >= entries.length) {
+      return;
+    }
+    final note = await showDialog<String>(
+      context: context,
+      builder: (context) => _EditNoteDialog(entry: entries[index]),
+    );
+    if (note != null) {
+      await controller.updateEntryNote(index, note);
+    }
+  }
 }
 
 /// Left panel showing list of completed time entries and recent daily totals.
@@ -108,11 +125,13 @@ class _EntriesPanel extends StatelessWidget {
   final List<TimeEntry> entries;
   final Duration totalToday;
   final List<DailyTotal> recentDailyTotals;
+  final ValueChanged<int> onEditNote;
 
   const _EntriesPanel({
     required this.entries,
     required this.totalToday,
     required this.recentDailyTotals,
+    required this.onEditNote,
   });
 
   @override
@@ -169,7 +188,10 @@ class _EntriesPanel extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(vertical: 4),
                     itemCount: entries.length,
                     itemBuilder: (context, index) {
-                      return _EntryRow(entry: entries[index]);
+                      return _EntryRow(
+                        entry: entries[index],
+                        onTap: () => onEditNote(index),
+                      );
                     },
                   ),
           ),
@@ -272,24 +294,186 @@ class _DailyTotalRow extends StatelessWidget {
   }
 }
 
-/// A single row showing a time entry duration.
+/// A single row showing a time entry duration and its description.
+///
+/// Clicking the row opens a dialog to add or edit the description.
 class _EntryRow extends StatelessWidget {
   final TimeEntry entry;
+  final VoidCallback onTap;
 
-  const _EntryRow({required this.entry});
+  const _EntryRow({required this.entry, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      child: Text(
-        _formatDuration(entry.duration),
-        textAlign: TextAlign.center,
-        style: const TextStyle(
-          fontSize: 11,
-          fontFeatures: [FontFeature.tabularFigures()],
-          color: Color(0xFF1D1D1F),
+    final hasNote = entry.note.isNotEmpty;
+    final row = InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+        child: Column(
+          children: [
+            Text(
+              _formatDuration(entry.duration),
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                fontSize: 11,
+                fontFeatures: [FontFeature.tabularFigures()],
+                color: Color(0xFF1D1D1F),
+              ),
+            ),
+            if (hasNote)
+              Text(
+                entry.note,
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 9, color: Color(0xFF8E8E93)),
+              ),
+          ],
         ),
+      ),
+    );
+
+    return Tooltip(
+      message: hasNote ? entry.note : 'Add description',
+      waitDuration: const Duration(milliseconds: 500),
+      child: row,
+    );
+  }
+}
+
+/// Dialog for adding or editing the description of a completed entry.
+///
+/// Pops with the entered text on save, or null on cancel.
+class _EditNoteDialog extends StatefulWidget {
+  final TimeEntry entry;
+
+  const _EditNoteDialog({required this.entry});
+
+  @override
+  State<_EditNoteDialog> createState() => _EditNoteDialogState();
+}
+
+class _EditNoteDialogState extends State<_EditNoteDialog> {
+  late final TextEditingController _textController = TextEditingController(
+    text: widget.entry.note,
+  );
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    Navigator.of(context).pop(_textController.text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text(
+        'Session ${_formatDuration(widget.entry.duration)}',
+        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+      ),
+      content: SizedBox(
+        width: 320,
+        child: _NoteTextField(
+          controller: _textController,
+          autofocus: true,
+          onSubmitted: (_) => _save(),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        TextButton(onPressed: _save, child: const Text('Save')),
+      ],
+    );
+  }
+}
+
+/// Field for describing the current session.
+///
+/// Keeps its text in sync with [note] when it changes from outside, such as
+/// being cleared on punch out.
+class _CurrentNoteField extends StatefulWidget {
+  final String note;
+  final ValueChanged<String> onChanged;
+
+  const _CurrentNoteField({required this.note, required this.onChanged});
+
+  @override
+  State<_CurrentNoteField> createState() => _CurrentNoteFieldState();
+}
+
+class _CurrentNoteFieldState extends State<_CurrentNoteField> {
+  late final TextEditingController _textController = TextEditingController(
+    text: widget.note,
+  );
+
+  @override
+  void didUpdateWidget(_CurrentNoteField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.note != TimeEntry.normalizeNote(_textController.text)) {
+      _textController.text = widget.note;
+    }
+  }
+
+  @override
+  void dispose() {
+    _textController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _NoteTextField(
+      controller: _textController,
+      onChanged: widget.onChanged,
+      onSubmitted: (_) => FocusScope.of(context).unfocus(),
+    );
+  }
+}
+
+/// Text field for a session description, limited to
+/// [TimeEntry.maxNoteLength] characters.
+class _NoteTextField extends StatelessWidget {
+  final TextEditingController controller;
+  final bool autofocus;
+  final ValueChanged<String>? onChanged;
+  final ValueChanged<String>? onSubmitted;
+
+  const _NoteTextField({
+    required this.controller,
+    this.autofocus = false,
+    this.onChanged,
+    this.onSubmitted,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    const border = OutlineInputBorder(
+      borderRadius: BorderRadius.all(Radius.circular(6)),
+      borderSide: BorderSide(color: Color(0xFFE5E5EA)),
+    );
+    return TextField(
+      controller: controller,
+      autofocus: autofocus,
+      maxLength: TimeEntry.maxNoteLength,
+      onChanged: onChanged,
+      onSubmitted: onSubmitted,
+      style: const TextStyle(fontSize: 12, color: Color(0xFF1D1D1F)),
+      decoration: const InputDecoration(
+        hintText: 'What are you working on?',
+        hintStyle: TextStyle(fontSize: 12, color: Color(0xFFC7C7CC)),
+        isDense: true,
+        counterStyle: TextStyle(fontSize: 9, color: Color(0xFF8E8E93)),
+        contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+        border: border,
+        enabledBorder: border,
       ),
     );
   }
@@ -303,6 +487,8 @@ class _ControlsPanel extends StatelessWidget {
   final VoidCallback onToggle;
   final VoidCallback onReset;
   final VoidCallback onToggleMute;
+  final String currentNote;
+  final ValueChanged<String> onNoteChanged;
 
   const _ControlsPanel({
     required this.elapsed,
@@ -311,6 +497,8 @@ class _ControlsPanel extends StatelessWidget {
     required this.onToggle,
     required this.onReset,
     required this.onToggleMute,
+    required this.currentNote,
+    required this.onNoteChanged,
   });
 
   @override
@@ -354,6 +542,17 @@ class _ControlsPanel extends StatelessWidget {
               fontFeatures: [FontFeature.tabularFigures()],
               color: Color(0xFF1D1D1F),
               letterSpacing: 1,
+            ),
+          ),
+
+          const SizedBox(height: 8),
+
+          // Description of the current session.
+          SizedBox(
+            width: 280,
+            child: _CurrentNoteField(
+              note: currentNote,
+              onChanged: onNoteChanged,
             ),
           ),
 

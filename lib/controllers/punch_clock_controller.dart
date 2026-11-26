@@ -78,6 +78,9 @@ class PunchClockController extends ChangeNotifier {
 
     final now = DateTime.now();
 
+    // One-time cleanup for invalid stored entries (end < start).
+    await _repository.cleanInvalidEntries();
+
     // If we are still punched in and crossed midnight while the app was closed,
     // split the session so today's timer starts from 00:00.
     if (_state.punchedIn &&
@@ -166,7 +169,7 @@ class PunchClockController extends ChangeNotifier {
       final elapsed = now.difference(startTime);
 
       // Create a new time entry for this session.
-      final entry = TimeEntry(startTime: startTime, endTime: now);
+      final entry = _safeTimeEntry(startTime, now, _state.currentNote);
 
       // Check if we need to clear entries for a new day.
       final updatedEntries = _getUpdatedEntriesForToday();
@@ -178,6 +181,7 @@ class PunchClockController extends ChangeNotifier {
         clearStartTime: true,
         todayEntries: updatedEntries,
         entriesDate: now,
+        currentNote: '',
       );
 
       // Save the entry to disk.
@@ -208,6 +212,34 @@ class PunchClockController extends ChangeNotifier {
   /// Checks if two dates are the same day.
   bool _isSameDay(DateTime a, DateTime b) {
     return a.year == b.year && a.month == b.month && a.day == b.day;
+  }
+
+  /// Sets the description for the current session.
+  ///
+  /// The note is trimmed, capped at [TimeEntry.maxNoteLength] characters, and
+  /// attached to the session's entry on punch out.
+  void setCurrentNote(String note) {
+    final normalized = TimeEntry.normalizeNote(note);
+    if (normalized == _state.currentNote) {
+      return;
+    }
+    _state = _state.copyWith(currentNote: normalized);
+    _persist();
+    notifyListeners();
+  }
+
+  /// Updates the description of today's completed entry at [index].
+  Future<void> updateEntryNote(int index, String note) async {
+    final entries = _getUpdatedEntriesForToday();
+    if (index < 0 || index >= entries.length) {
+      return;
+    }
+    entries[index] = entries[index].copyWith(
+      note: TimeEntry.normalizeNote(note),
+    );
+    _state = _state.copyWith(todayEntries: entries);
+    notifyListeners();
+    await _repository.saveEntriesForDate(DateTime.now(), entries);
   }
 
   /// Resets the punch clock to initial state.
@@ -262,9 +294,7 @@ class PunchClockController extends ChangeNotifier {
     } else {
       // Recompute elapsed from the original startTime.
       // This ensures accuracy even if ticks are delayed.
-      _state = _state.copyWith(
-        elapsed: now.difference(_state.startTime!),
-      );
+      _state = _state.copyWith(elapsed: now.difference(_state.startTime!));
     }
 
     _notifyStatusBar();
@@ -282,12 +312,15 @@ class PunchClockController extends ChangeNotifier {
     final todayStart = DateTime(now.year, now.month, now.day);
 
     while (segmentStart.isBefore(todayStart)) {
-      final dayStart =
-          DateTime(segmentStart.year, segmentStart.month, segmentStart.day);
+      final dayStart = DateTime(
+        segmentStart.year,
+        segmentStart.month,
+        segmentStart.day,
+      );
       final nextDayStart = dayStart.add(const Duration(days: 1));
       final endOfDay = nextDayStart.subtract(const Duration(milliseconds: 1));
 
-      final entry = TimeEntry(startTime: segmentStart, endTime: endOfDay);
+      final entry = _safeTimeEntry(segmentStart, endOfDay, _state.currentNote);
       final dayEntries = await _repository.loadEntriesForDate(dayStart);
       dayEntries.add(entry);
       await _repository.saveEntriesForDate(dayStart, dayEntries);
@@ -311,6 +344,14 @@ class PunchClockController extends ChangeNotifier {
     await _persist();
 
     notifyListeners();
+  }
+
+  TimeEntry _safeTimeEntry(DateTime startTime, DateTime endTime, String note) {
+    return TimeEntry(
+      startTime: startTime,
+      endTime: endTime.isBefore(startTime) ? startTime : endTime,
+      note: note,
+    );
   }
 
   /// Persists current state to disk.

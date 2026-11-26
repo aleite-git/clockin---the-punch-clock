@@ -39,6 +39,9 @@ class PunchClockState {
   /// Daily totals for the last 7 days (excluding today).
   final List<DailyTotal> recentDailyTotals;
 
+  /// Description of the current session, attached to its entry on punch out.
+  final String currentNote;
+
   const PunchClockState({
     required this.punchedIn,
     this.startTime,
@@ -46,6 +49,7 @@ class PunchClockState {
     this.todayEntries = const [],
     this.entriesDate,
     this.recentDailyTotals = const [],
+    this.currentNote = '',
   });
 
   /// Computes the total time worked today (all completed entries).
@@ -79,6 +83,7 @@ class PunchClockState {
     DateTime? entriesDate,
     bool clearEntriesDate = false,
     List<DailyTotal>? recentDailyTotals,
+    String? currentNote,
   }) {
     return PunchClockState(
       punchedIn: punchedIn ?? this.punchedIn,
@@ -87,6 +92,7 @@ class PunchClockState {
       todayEntries: todayEntries ?? this.todayEntries,
       entriesDate: clearEntriesDate ? null : (entriesDate ?? this.entriesDate),
       recentDailyTotals: recentDailyTotals ?? this.recentDailyTotals,
+      currentNote: currentNote ?? this.currentNote,
     );
   }
 
