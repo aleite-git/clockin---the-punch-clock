@@ -7,6 +7,7 @@ import 'controllers/punch_clock_controller.dart';
 import 'repositories/manual_entry_repository.dart';
 import 'repositories/pomodoro_settings_repository.dart';
 import 'repositories/punch_clock_repository.dart';
+import 'services/alarm_service.dart';
 import 'services/dock_service.dart';
 import 'services/sound_service.dart';
 import 'services/status_bar_updater.dart';
@@ -49,12 +50,16 @@ void main() async {
   // Dock icon bounce for getting attention.
   final dockService = DockService();
 
-  // Create pomodoro timer; when done, plays the same sound (respecting mute)
-  // and bounces the Dock icon.
+  // Repeating beep, silenced by clicking on the app.
+  final alarmService = AlarmService();
+  await alarmService.init();
+
+  // Create pomodoro timer; when done, beeps (respecting mute) and bounces the
+  // Dock icon until the user clicks on the app.
   final pomodoroController = PomodoroController(
     settings: PomodoroSettingsRepository(),
     onComplete: () {
-      soundService.playDing();
+      if (!soundService.isMuted) alarmService.start();
       dockService.requestAttention();
     },
   );

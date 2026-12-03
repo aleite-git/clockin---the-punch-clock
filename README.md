@@ -15,6 +15,7 @@ No external calls. All data stays on your local machine.
 - Saves each session as a time entry when you punch out.
 - Shows today's entries, today's total, and daily totals for past 5 days.
 - Plays a short sound when you punch in or out (can be muted).
+- Beeps when the pomodoro timer ends until you click on the app (can be muted).
 - Remembers your state if you close the app and reopen it later.
 
 ## How to use the app
@@ -27,7 +28,7 @@ No external calls. All data stays on your local machine.
    - Your total time for today.
    - Recent daily totals (last few days with data).
 5. Use "Reset" if you want to clear all saved data and start fresh.
-6. Use "Silence" to mute the punch sound (toggle it back to unmute).
+6. Use "Silence" to mute the punch and timer sounds (toggle it back to unmute).
 
 ## Data and storage
 
