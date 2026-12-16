@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 
 import 'controllers/activity_reminder.dart';
@@ -86,21 +87,34 @@ void main() async {
   );
   await pomodoroController.initialize();
   // Keep the menu bar item in sync with the pomodoro: show its remaining
-  // time next to the main timer while running, and clear the done alert
-  // when a countdown starts.
+  // time next to the main timer while running, and clear the done alert on
+  // any pomodoro change (start, stop, restart) after it fired.
   void syncPomodoroToStatusBar() {
     statusBarUpdater.setPomodoro(
       pomodoroController.isRunning
           ? formatPomodoroRemaining(pomodoroController.remaining)
           : null,
     );
-    if (pomodoroController.isRunning && pomodoroDone) {
+    if (pomodoroDone) {
       pomodoroDone = false;
       pushAlert();
     }
   }
   pomodoroController.addListener(syncPomodoroToStatusBar);
   syncPomodoroToStatusBar();
+
+  // The pomodoro-done flash stops when the user clicks the app,
+  // same as the beep.
+  void clearPomodoroDoneAlert() {
+    if (pomodoroDone) {
+      pomodoroDone = false;
+      pushAlert();
+    }
+  }
+  GestureBinding.instance.pointerRouter.addGlobalRoute((event) {
+    if (event is PointerDownEvent) clearPomodoroDoneAlert();
+  });
+  AppLifecycleListener(onResume: clearPomodoroDoneAlert);
 
   // Create calendar (daily totals, streak, manual activity entries).
   final calendarController = CalendarController(
