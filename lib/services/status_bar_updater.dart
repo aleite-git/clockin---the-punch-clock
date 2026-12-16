@@ -1,4 +1,5 @@
 /// Abstraction layer for macOS menu bar / status bar integration.
+import 'package:flutter/services.dart';
 ///
 /// V2 STATUS BAR HOOK:
 /// This interface provides a clean integration point for future menu bar
@@ -52,9 +53,7 @@ abstract class StatusBarUpdater {
 
 /// No-op implementation that does nothing.
 ///
-/// This is the default implementation used until status bar integration
-/// is implemented in v2. It satisfies the interface contract while
-/// having zero overhead.
+/// Used on platforms without native status bar support (and in tests).
 class NoOpStatusBarUpdater implements StatusBarUpdater {
   @override
   void update({
@@ -62,12 +61,48 @@ class NoOpStatusBarUpdater implements StatusBarUpdater {
     required Duration elapsed,
   }) {
     // Intentionally empty.
-    // In v2, this will be replaced with MacOSStatusBarUpdater
-    // that updates the menu bar via platform channels.
   }
 
   @override
   void dispose() {
     // Nothing to clean up in no-op implementation.
+  }
+}
+
+/// macOS implementation that shows the elapsed session time as a
+/// menu bar (status bar) item via the 'clockin/statusbar' platform channel.
+class MacOsStatusBarUpdater implements StatusBarUpdater {
+  static const _channel = MethodChannel('clockin/statusbar');
+
+  MacOsStatusBarUpdater() {
+    // Create the status item up front so it appears once punching in.
+    _invoke('create');
+  }
+
+  @override
+  void update({required bool punchedIn, required Duration elapsed}) {
+    if (!punchedIn) {
+      // Hide the item when not working.
+      _invoke('hide');
+      return;
+    }
+    _invoke('update', {'title': _formatDuration(elapsed)});
+  }
+
+  @override
+  void dispose() {
+    _invoke('remove');
+  }
+
+  void _invoke(String method, [Map<String, dynamic>? args]) {
+    _channel.invokeMethod(method, args).catchError((_) {});
+  }
+
+  /// Formats a duration as H:MM:SS, or MM:SS when under an hour.
+  static String _formatDuration(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return h > 0 ? '$h:$m:$s' : '$m:$s';
   }
 }

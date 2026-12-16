@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'controllers/activity_reminder.dart';
@@ -29,9 +30,11 @@ void main() async {
   // Create repository for persistence.
   final repository = PunchClockRepository();
 
-  // Create status bar updater.
-  // V2: Replace NoOpStatusBarUpdater with MacOSStatusBarUpdater here.
-  final statusBarUpdater = NoOpStatusBarUpdater();
+  // Create status bar updater: shows elapsed time in the macOS menu bar
+  // while punched in; no-op elsewhere.
+  final statusBarUpdater = defaultTargetPlatform == TargetPlatform.macOS
+      ? MacOsStatusBarUpdater()
+      : NoOpStatusBarUpdater();
 
   // Create sound service and preload sound.
   final soundService = SoundService();
