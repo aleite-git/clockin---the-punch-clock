@@ -136,12 +136,25 @@ class PunchClockController extends ChangeNotifier {
   /// - Stops the timer
   /// - Persists immediately
   void toggle() {
-    _soundService.playDing();
     if (_state.punchedIn) {
-      _punchOut();
+      punchOut();
     } else {
-      _punchIn();
+      punchIn();
     }
+  }
+
+  /// Punches in if not already working. No-op otherwise.
+  void punchIn() {
+    if (_state.punchedIn) return;
+    _soundService.playDing();
+    _punchIn();
+  }
+
+  /// Punches out if currently working. No-op otherwise.
+  void punchOut() {
+    if (!_state.punchedIn) return;
+    _soundService.playDing();
+    _punchOut();
   }
 
   /// Explicitly punch in (start working).

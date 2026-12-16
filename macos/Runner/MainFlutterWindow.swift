@@ -88,8 +88,9 @@ class MainFlutterWindow: NSWindow {
     let menu = NSMenu()
     menu.addItem(NSMenuItem(title: "Show Window", action: #selector(showMainWindow), keyEquivalent: ""))
     menu.addItem(NSMenuItem(title: "Start Pomodoro", action: #selector(didTapPomodoroStart), keyEquivalent: ""))
-    menu.addItem(NSMenuItem(title: "Stop Timer", action: #selector(didTapPomodoroStop), keyEquivalent: ""))
-    menu.addItem(NSMenuItem(title: "Restart Timer", action: #selector(didTapPomodoroRestart), keyEquivalent: ""))
+    menu.addItem(NSMenuItem(title: "Stop Pomodoro", action: #selector(didTapPomodoroStop), keyEquivalent: ""))
+    menu.addItem(NSMenuItem(title: "Start Timer", action: #selector(didTapTimerStart), keyEquivalent: ""))
+    menu.addItem(NSMenuItem(title: "Stop Timer", action: #selector(didTapTimerStop), keyEquivalent: ""))
     for item in menu.items { item.target = self }
     return menu
   }
@@ -100,8 +101,9 @@ class MainFlutterWindow: NSWindow {
   }
 
   @objc private func didTapPomodoroStart() { statusChannel?.invokeMethod("menuAction", arguments: "startPomodoro") }
-  @objc private func didTapPomodoroStop() { statusChannel?.invokeMethod("menuAction", arguments: "stopTimer") }
-  @objc private func didTapPomodoroRestart() { statusChannel?.invokeMethod("menuAction", arguments: "restartTimer") }
+  @objc private func didTapPomodoroStop() { statusChannel?.invokeMethod("menuAction", arguments: "stopPomodoro") }
+  @objc private func didTapTimerStart() { statusChannel?.invokeMethod("menuAction", arguments: "startTimer") }
+  @objc private func didTapTimerStop() { statusChannel?.invokeMethod("menuAction", arguments: "stopTimer") }
 
   /// Applies the current alert mode: text color plus blinking.
   private func applyMode() {

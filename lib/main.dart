@@ -106,17 +106,19 @@ void main() async {
     dockService: dockService,
   ).start();
 
-  // Menu bar click menu: forward the pomodoro actions from the native menu
-  // ("Show Window" is handled natively).
+  // Menu bar click menu: forward the actions from the native menu
+  // ("Show Window" is handled natively). "Timer" is the main punch clock.
   if (statusBarUpdater is MacOsStatusBarUpdater) {
     (statusBarUpdater as MacOsStatusBarUpdater).onMenuAction = (action) {
       switch (action) {
         case 'startPomodoro':
           pomodoroController.start();
-        case 'stopTimer':
+        case 'stopPomodoro':
           pomodoroController.cancel();
-        case 'restartTimer':
-          pomodoroController.restart();
+        case 'startTimer':
+          controller.punchIn();
+        case 'stopTimer':
+          controller.punchOut();
       }
     };
   }
