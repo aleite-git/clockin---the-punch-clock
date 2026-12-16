@@ -62,6 +62,11 @@ abstract class StatusBarUpdater {
   /// Default implementation does nothing (non-macOS platforms, tests).
   void setAlert(StatusBarAlert alert) {}
 
+  /// Sets the pomodoro countdown shown next to the main time in the menu
+  /// bar item (e.g. "12:40  05:12"), or null to hide it.
+  /// Default implementation does nothing (non-macOS platforms, tests).
+  void setPomodoro(String? remaining) {}
+
   /// Called when the app is shutting down or the controller is disposed.
   /// Implementations can use this to clean up resources.
   void dispose() {}
@@ -81,6 +86,11 @@ class NoOpStatusBarUpdater implements StatusBarUpdater {
 
   @override
   void setAlert(StatusBarAlert alert) {
+    // Intentionally empty.
+  }
+
+  @override
+  void setPomodoro(String? remaining) {
     // Intentionally empty.
   }
 
@@ -111,12 +121,30 @@ class MacOsStatusBarUpdater implements StatusBarUpdater {
     });
   }
 
+  bool _punchedIn = false;
+  Duration _elapsed = Duration.zero;
+  String _pomodoro = '';
+
   @override
   void update({required bool punchedIn, required Duration elapsed}) {
-    // The item stays visible while punched out (showing 00:00) so the
-    // "stopped for over an hour" alert can flash in the menu bar.
+    _punchedIn = punchedIn;
+    _elapsed = elapsed;
+    _send();
+  }
+
+  @override
+  void setPomodoro(String? remaining) {
+    _pomodoro = remaining ?? '';
+    _send();
+  }
+
+  /// Pushes the current title (main time + optional pomodoro) to native.
+  /// The item stays visible while punched out (showing 00:00) so the
+  /// "stopped for over an hour" alert can flash in the menu bar.
+  void _send() {
     _invoke('update', {
-      'title': punchedIn ? _formatDuration(elapsed) : '00:00',
+      'title': _punchedIn ? _formatDuration(_elapsed) : '00:00',
+      'pomodoro': _pomodoro,
     });
   }
 

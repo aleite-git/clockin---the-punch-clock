@@ -13,6 +13,7 @@ import 'services/alarm_service.dart';
 import 'services/dock_service.dart';
 import 'services/sound_service.dart';
 import 'services/status_bar_updater.dart';
+import 'ui/pomodoro_timer.dart';
 import 'ui/punch_clock_screen.dart';
 
 /// Entry point for the Punch Clock app.
@@ -84,13 +85,22 @@ void main() async {
     },
   );
   await pomodoroController.initialize();
-  // Starting (or restarting) the pomodoro clears its done alert.
-  pomodoroController.addListener(() {
+  // Keep the menu bar item in sync with the pomodoro: show its remaining
+  // time next to the main timer while running, and clear the done alert
+  // when a countdown starts.
+  void syncPomodoroToStatusBar() {
+    statusBarUpdater.setPomodoro(
+      pomodoroController.isRunning
+          ? formatPomodoroRemaining(pomodoroController.remaining)
+          : null,
+    );
     if (pomodoroController.isRunning && pomodoroDone) {
       pomodoroDone = false;
       pushAlert();
     }
-  });
+  }
+  pomodoroController.addListener(syncPomodoroToStatusBar);
+  syncPomodoroToStatusBar();
 
   // Create calendar (daily totals, streak, manual activity entries).
   final calendarController = CalendarController(

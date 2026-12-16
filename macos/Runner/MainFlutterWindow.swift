@@ -6,6 +6,7 @@ class MainFlutterWindow: NSWindow {
   private var statusChannel: FlutterMethodChannel?
   private var blinkTimer: Timer?
   private var currentTitle = ""
+  private var currentPomodoro = ""
   private var currentMode = "normal"
 
   override func awakeFromNib() {
@@ -55,8 +56,9 @@ class MainFlutterWindow: NSWindow {
         self.statusItem = item
         result(nil)
       case "update":
-        if let title = (call.arguments as? [String: Any])?["title"] as? String {
+        if let args = call.arguments as? [String: Any], let title = args["title"] as? String {
           self.currentTitle = title
+          self.currentPomodoro = args["pomodoro"] as? String ?? ""
           self.applyTitle()
           self.statusItem?.isVisible = true
         }
@@ -115,28 +117,40 @@ class MainFlutterWindow: NSWindow {
     }
   }
 
-  /// Sets the title with the color for the current mode.
+  /// Sets the title with the color for the current mode. In normal mode with
+  /// a pomodoro running, the pomodoro countdown is appended in fire orange.
   private func applyTitle() {
     guard let button = statusItem?.button else { return }
-    let color: NSColor?
+    let font = button.font ?? NSFont.monospacedDigitSystemFont(ofSize: 0, weight: .regular)
+    let modeColor: NSColor?
     switch currentMode {
     case "pomodoroDone":
-      color = NSColor(red: 1.0, green: 0.27, blue: 0.0, alpha: 1.0) // fire orange
+      modeColor = NSColor(red: 1.0, green: 0.27, blue: 0.0, alpha: 1.0) // fire orange
     case "stoppedLong":
-      color = NSColor(red: 0.20, green: 0.78, blue: 0.35, alpha: 1.0) // green
+      modeColor = NSColor(red: 0.20, green: 0.78, blue: 0.35, alpha: 1.0) // green
     default:
-      color = nil
+      modeColor = nil
     }
-    if let color = color {
-      button.attributedTitle = NSAttributedString(string: currentTitle, attributes: [
-        .font: button.font ?? NSFont.monospacedDigitSystemFont(ofSize: 0, weight: .regular),
-        .foregroundColor: color,
-      ])
-    } else {
-      button.attributedTitle = NSAttributedString(string: currentTitle, attributes: [
-        .font: button.font ?? NSFont.monospacedDigitSystemFont(ofSize: 0, weight: .regular),
-      ])
+
+    if currentMode == "normal" && !currentPomodoro.isEmpty {
+      let combined = NSMutableAttributedString(
+        string: currentTitle,
+        attributes: [.font: font]
+      )
+      combined.append(NSAttributedString(string: "  ", attributes: [.font: font]))
+      combined.append(NSAttributedString(string: currentPomodoro, attributes: [
+        .font: font,
+        .foregroundColor: NSColor(red: 1.0, green: 0.27, blue: 0.0, alpha: 1.0), // fire orange
+      ]))
+      button.attributedTitle = combined
+      return
     }
+
+    var attributes: [NSAttributedString.Key: Any] = [.font: font]
+    if let modeColor = modeColor {
+      attributes[.foregroundColor] = modeColor
+    }
+    button.attributedTitle = NSAttributedString(string: currentTitle, attributes: attributes)
   }
 
   /// Blinks the status item text by pulsing its alpha.
