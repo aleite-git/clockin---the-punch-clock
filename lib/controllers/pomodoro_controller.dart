@@ -97,6 +97,12 @@ class PomodoroController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Restarts the countdown from the full session length,
+  /// whether or not one is currently running.
+  void restart() {
+    start();
+  }
+
   /// Recomputes remaining time and completes the session when it hits zero.
   @visibleForTesting
   void tick() {

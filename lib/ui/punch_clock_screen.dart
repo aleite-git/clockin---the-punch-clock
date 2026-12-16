@@ -273,19 +273,26 @@ class _DailyTotalRow extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            _formatDate(dailyTotal.date),
-            style: const TextStyle(
-              fontSize: 9,
-              color: Color(0xFF8E8E93),
+          Flexible(
+            child: Text(
+              _formatDate(dailyTotal.date),
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 9,
+                color: Color(0xFF8E8E93),
+              ),
             ),
           ),
-          Text(
-            _formatDuration(dailyTotal.total),
-            style: const TextStyle(
-              fontSize: 10,
-              fontFeatures: [FontFeature.tabularFigures()],
-              color: Color(0xFF1D1D1F),
+          Flexible(
+            child: Text(
+              _formatDuration(dailyTotal.total),
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: const TextStyle(
+                fontSize: 10,
+                fontFeatures: [FontFeature.tabularFigures()],
+                color: Color(0xFF1D1D1F),
+              ),
             ),
           ),
         ],

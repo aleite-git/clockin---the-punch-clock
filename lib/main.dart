@@ -5,6 +5,7 @@ import 'controllers/activity_reminder.dart';
 import 'controllers/calendar_controller.dart';
 import 'controllers/pomodoro_controller.dart';
 import 'controllers/punch_clock_controller.dart';
+import 'controllers/stopped_reminder.dart';
 import 'repositories/manual_entry_repository.dart';
 import 'repositories/pomodoro_settings_repository.dart';
 import 'repositories/punch_clock_repository.dart';
@@ -36,6 +37,20 @@ void main() async {
       ? MacOsStatusBarUpdater()
       : NoOpStatusBarUpdater();
 
+  // Menu bar alert arbitration: pomodoro-done (orange blink) wins over
+  // stopped-over-an-hour (green flash).
+  var pomodoroDone = false;
+  var stoppedOverHour = false;
+  void pushAlert() {
+    statusBarUpdater.setAlert(
+      pomodoroDone
+          ? StatusBarAlert.pomodoroDone
+          : stoppedOverHour
+              ? StatusBarAlert.stoppedLong
+              : StatusBarAlert.none,
+    );
+  }
+
   // Create sound service and preload sound.
   final soundService = SoundService();
   await soundService.init();
@@ -64,9 +79,18 @@ void main() async {
     onComplete: () {
       if (!soundService.isMuted) alarmService.start();
       dockService.requestAttention();
+      pomodoroDone = true;
+      pushAlert();
     },
   );
   await pomodoroController.initialize();
+  // Starting (or restarting) the pomodoro clears its done alert.
+  pomodoroController.addListener(() {
+    if (pomodoroController.isRunning && pomodoroDone) {
+      pomodoroDone = false;
+      pushAlert();
+    }
+  });
 
   // Create calendar (daily totals, streak, manual activity entries).
   final calendarController = CalendarController(
@@ -80,6 +104,32 @@ void main() async {
   ActivityReminder(
     punchController: controller,
     dockService: dockService,
+  ).start();
+
+  // Menu bar click menu: forward the pomodoro actions from the native menu
+  // ("Show Window" is handled natively).
+  if (statusBarUpdater is MacOsStatusBarUpdater) {
+    (statusBarUpdater as MacOsStatusBarUpdater).onMenuAction = (action) {
+      switch (action) {
+        case 'startPomodoro':
+          pomodoroController.start();
+        case 'stopTimer':
+          pomodoroController.cancel();
+        case 'restartTimer':
+          pomodoroController.restart();
+      }
+    };
+  }
+
+  // Flash the menu bar green and bounce the Dock icon when the clock has
+  // been stopped for more than an hour.
+  StoppedReminder(
+    punchController: controller,
+    dockService: dockService,
+    onStoppedOverHour: (active) {
+      stoppedOverHour = active;
+      pushAlert();
+    },
   ).start();
 
   runApp(ClockInApp(

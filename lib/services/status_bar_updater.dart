@@ -31,6 +31,18 @@ import 'package:flutter/services.dart';
 ///   }
 /// }
 /// ```
+/// Visual alert states for the menu bar item.
+enum StatusBarAlert {
+  /// Normal appearance.
+  none,
+
+  /// Pomodoro countdown reached zero: blinking fire-orange text.
+  pomodoroDone,
+
+  /// Punched out for more than an hour: blinking green text.
+  stoppedLong,
+}
+
 abstract class StatusBarUpdater {
   /// Called by the controller whenever the punch clock state changes
   /// or the timer ticks.
@@ -45,6 +57,10 @@ abstract class StatusBarUpdater {
     required bool punchedIn,
     required Duration elapsed,
   });
+
+  /// Sets the alert appearance of the menu bar item (blinking/colored).
+  /// Default implementation does nothing (non-macOS platforms, tests).
+  void setAlert(StatusBarAlert alert) {}
 
   /// Called when the app is shutting down or the controller is disposed.
   /// Implementations can use this to clean up resources.
@@ -64,6 +80,11 @@ class NoOpStatusBarUpdater implements StatusBarUpdater {
   }
 
   @override
+  void setAlert(StatusBarAlert alert) {
+    // Intentionally empty.
+  }
+
+  @override
   void dispose() {
     // Nothing to clean up in no-op implementation.
   }
@@ -74,24 +95,50 @@ class NoOpStatusBarUpdater implements StatusBarUpdater {
 class MacOsStatusBarUpdater implements StatusBarUpdater {
   static const _channel = MethodChannel('clockin/statusbar');
 
+  /// Called when the user picks an item from the menu bar menu
+  /// ('showWindow', 'startPomodoro', 'stopTimer', 'restartTimer').
+  void Function(String action)? onMenuAction;
+
   MacOsStatusBarUpdater() {
     // Create the status item up front so it appears once punching in.
     _invoke('create');
+    // Receive menu item clicks from the native side.
+    _channel.setMethodCallHandler((call) async {
+      if (call.method == 'menuAction' && call.arguments is String) {
+        onMenuAction?.call(call.arguments as String);
+      }
+      return null;
+    });
   }
 
   @override
   void update({required bool punchedIn, required Duration elapsed}) {
-    if (!punchedIn) {
-      // Hide the item when not working.
-      _invoke('hide');
-      return;
-    }
-    _invoke('update', {'title': _formatDuration(elapsed)});
+    // The item stays visible while punched out (showing 00:00) so the
+    // "stopped for over an hour" alert can flash in the menu bar.
+    _invoke('update', {
+      'title': punchedIn ? _formatDuration(elapsed) : '00:00',
+    });
+  }
+
+  @override
+  void setAlert(StatusBarAlert alert) {
+    _invoke('setMode', {'mode': _modeName(alert)});
   }
 
   @override
   void dispose() {
     _invoke('remove');
+  }
+
+  static String _modeName(StatusBarAlert alert) {
+    switch (alert) {
+      case StatusBarAlert.none:
+        return 'normal';
+      case StatusBarAlert.pomodoroDone:
+        return 'pomodoroDone';
+      case StatusBarAlert.stoppedLong:
+        return 'stoppedLong';
+    }
   }
 
   void _invoke(String method, [Map<String, dynamic>? args]) {

@@ -74,4 +74,29 @@ void main() {
     expect(controller.isRunning, isFalse);
     expect(completions, 0);
   });
+
+  test('restart starts a fresh full countdown while running', () {
+    controller.setMinutes(5);
+    controller.start();
+
+    now = now.add(const Duration(minutes: 2));
+    controller.tick();
+    expect(controller.remaining, const Duration(minutes: 3));
+
+    controller.restart();
+    expect(controller.isRunning, isTrue);
+    expect(controller.remaining, const Duration(minutes: 5));
+    expect(completions, 0);
+
+    now = now.add(const Duration(minutes: 6));
+    controller.tick();
+    expect(controller.isRunning, isFalse);
+    expect(completions, 1);
+  });
+
+  test('restart starts the countdown when idle', () {
+    controller.restart();
+    expect(controller.isRunning, isTrue);
+    expect(controller.remaining, const Duration(minutes: 20));
+  });
 }
