@@ -94,7 +94,7 @@ class _PomodoroTimerState extends State<PomodoroTimer> {
             const SizedBox(width: 6),
             running
                 ? Text(
-                    _formatRemaining(controller.remaining),
+                    formatPomodoroRemaining(controller.remaining),
                     style: const TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w700,
@@ -225,7 +225,7 @@ class _TomatoPainter extends CustomPainter {
 
 /// Formats remaining time as MM:SS, rounding up so it never shows 00:00
 /// while time is left.
-String _formatRemaining(Duration d) {
+String formatPomodoroRemaining(Duration d) {
   final totalSeconds = (d.inMilliseconds / 1000).ceil();
   final minutes = (totalSeconds ~/ 60).toString().padLeft(2, '0');
   final seconds = (totalSeconds % 60).toString().padLeft(2, '0');

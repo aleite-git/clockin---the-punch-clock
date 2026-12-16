@@ -74,6 +74,7 @@ class PunchClockScreen extends StatelessWidget {
                             onToggleMute: controller.toggleMute,
                             currentNote: state.currentNote,
                             onNoteChanged: controller.setCurrentNote,
+                            pomodoroController: pomodoroController,
                           ),
                         ),
 
@@ -496,6 +497,7 @@ class _ControlsPanel extends StatelessWidget {
   final VoidCallback onToggleMute;
   final String currentNote;
   final ValueChanged<String> onNoteChanged;
+  final PomodoroController pomodoroController;
 
   const _ControlsPanel({
     required this.elapsed,
@@ -506,6 +508,7 @@ class _ControlsPanel extends StatelessWidget {
     required this.onToggleMute,
     required this.currentNote,
     required this.onNoteChanged,
+    required this.pomodoroController,
   });
 
   @override
@@ -540,16 +543,42 @@ class _ControlsPanel extends StatelessWidget {
 
           const SizedBox(height: 4),
 
-          // Large time display
-          Text(
-            _formatDuration(elapsed),
-            style: const TextStyle(
-              fontSize: 32,
-              fontWeight: FontWeight.w900,
-              fontFeatures: [FontFeature.tabularFigures()],
-              color: Color(0xFF1D1D1F),
-              letterSpacing: 1,
-            ),
+          // Large time display, with the running pomodoro countdown in
+          // orange next to it.
+          ListenableBuilder(
+            listenable: pomodoroController,
+            builder: (context, _) {
+              final pomodoroRunning = pomodoroController.isRunning;
+              return Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    _formatDuration(elapsed),
+                    style: const TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w900,
+                      fontFeatures: [FontFeature.tabularFigures()],
+                      color: Color(0xFF1D1D1F),
+                      letterSpacing: 1,
+                    ),
+                  ),
+                  if (pomodoroRunning) ...[
+                    const SizedBox(width: 10),
+                    Text(
+                      formatPomodoroRemaining(pomodoroController.remaining),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                        color: Color(0xFFFF4500), // fire orange
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
           ),
 
           const SizedBox(height: 8),
