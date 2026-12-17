@@ -74,6 +74,11 @@ class StoppedReminder {
     _punchedIn = punchedIn;
     _stateSince = _clock();
     _lastBounce = null;
+    // Punching back in clears the green flash immediately.
+    if (punchedIn && _active) {
+      _active = false;
+      onStoppedOverHour(false);
+    }
   }
 
   /// Updates the over-an-hour alert and bounces the Dock icon when due.

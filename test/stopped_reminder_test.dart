@@ -91,7 +91,7 @@ void main() {
     expect(alerts, [true]);
 
     punch.toggle(); // Punch in.
-    reminder.check();
+    // The alert clears immediately on punch-in, without waiting for check().
     expect(alerts, [true, false]);
     expect(dock.bounces, 1);
 
