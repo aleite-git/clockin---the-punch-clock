@@ -6,6 +6,7 @@ import 'controllers/activity_reminder.dart';
 import 'controllers/calendar_controller.dart';
 import 'controllers/pomodoro_controller.dart';
 import 'controllers/punch_clock_controller.dart';
+import 'controllers/presence_check.dart';
 import 'controllers/stopped_reminder.dart';
 import 'repositories/manual_entry_repository.dart';
 import 'repositories/pomodoro_settings_repository.dart';
@@ -156,6 +157,14 @@ void main() async {
       stoppedOverHour = active;
       pushAlert();
     },
+  ).start();
+
+  // After 3h of continuous work, pause the clock and bounce the Dock icon
+  // every 10 minutes to check the user is still present. Clicking the app
+  // within an hour resumes the clock; otherwise it stays stopped.
+  PresenceCheck(
+    punchController: controller,
+    dockService: dockService,
   ).start();
 
   runApp(ClockInApp(
